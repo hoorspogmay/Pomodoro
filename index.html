@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pomodoro Focus Timer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --primary:#f08ab6;
+      --primary-dark:#d96b98;
+      --secondary:#9c7bd4;
+      --background:#fff9fc;
+      --card-bg:#ffffffcc;
+      --text:#3d2b3d;
+      --shadow:0 10px 25px rgba(240,138,182,.25);
+    }
+
+    *{box-sizing:border-box;}
+    body{
+      margin:0;
+      font-family:"Poppins", sans-serif;
+      background:linear-gradient(135deg,var(--background),#fce3f1);
+      color:var(--text);
+    }
+
+    header{
+      background:var(--primary);
+      color:#fff;
+      text-align:center;
+      padding:20px 15px;
+      font-size:1.5rem;
+      font-weight:600;
+      box-shadow:var(--shadow);
+    }
+
+    .container{
+      display:flex;justify-content:center;align-items:center;
+      min-height:calc(100vh - 80px);
+      padding:20px;
+    }
+
+    .card{
+      background:var(--card-bg);
+      backdrop-filter:blur(12px);
+      border-radius:20px;
+      padding:30px;
+      width:100%;
+      max-width:450px;
+      box-shadow:var(--shadow);
+      text-align:center;
+    }
+
+    .time{
+      font-size:3rem;
+      font-weight:700;
+      margin:20px 0;
+    }
+
+    .mode{
+      margin-bottom:15px;
+      font-weight:500;
+      color:var(--primary-dark);
+    }
+
+    .controls{
+      display:flex;
+      justify-content:center;
+      gap:10px;
+      margin:20px 0;
+      flex-wrap:wrap;
+    }
+
+    button{
+      background:var(--primary);
+      border:none;
+      border-radius:12px;
+      padding:12px 18px;
+      font-weight:600;
+      color:#fff;
+      cursor:pointer;
+      transition:all .25s ease;
+    }
+    button:hover{background:var(--primary-dark);}
+    button.secondary{background:var(--secondary);}
+    button.ghost{background:transparent;color:var(--primary);border:2px solid var(--primary);} 
+
+    .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;}
+    .field{background:#fff;border:1px solid #f0c6dc;border-radius:10px;padding:8px 12px;text-align:left;}
+    .field label{font-size:12px;display:block;margin-bottom:3px;color:#777;}
+    .field input{width:60px;border:none;outline:none;font-weight:600;color:var(--text);}
+
+    .stats{margin-top:15px;font-size:14px;color:#555;}
+  </style>
+</head>
+<body>
+  <header>⏳ Pomodoro Focus Timer</header>
+  <div class="container">
+    <div class="card">
+      <div class="time" id="time">25:00</div>
+      <div class="mode" id="modePill">Focus • 25m</div>
+
+      <div class="controls">
+        <button id="start">Start</button>
+        <button class="secondary" id="pause">Pause</button>
+        <button class="ghost" id="reset">Reset</button>
+      </div>
+
+      <div class="row">
+        <div class="field"><label>Focus (min)</label><input id="focusInput" type="number" min="1" value="25"></div>
+        <div class="field"><label>Break (min)</label><input id="breakInput" type="number" min="1" value="5"></div>
+        <div class="field"><label>Long Break (min)</label><input id="longInput" type="number" min="1" value="15"></div>
+        <div class="field"><label>Long Break Every</label><input id="everyInput" type="number" min="2" value="4"></div>
+      </div>
+
+      <div class="stats">
+        State: <span id="state">Idle</span> • Completed: <span id="done">0</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const timeEl = document.getElementById('time');
+    const modePill = document.getElementById('modePill');
+    const stateEl = document.getElementById('state');
+    const doneEl = document.getElementById('done');
+
+    const focusInput = document.getElementById('focusInput');
+    const breakInput = document.getElementById('breakInput');
+    const longInput = document.getElementById('longInput');
+    const everyInput = document.getElementById('everyInput');
+
+    const startBtn = document.getElementById('start');
+    const pauseBtn = document.getElementById('pause');
+    const resetBtn = document.getElementById('reset');
+
+    let interval=null,state='idle',total=25*60,left=total,cycles=0,doneCount=0;
+
+    function format(s){
+      const m = String(Math.floor(s/60)).padStart(2,'0');
+      const sec = String(s%60).padStart(2,'0');
+      return `${m}:${sec}`;
+    }
+
+    function updateDisplay(){
+      timeEl.textContent=format(left);
+      modePill.textContent=state==='focus'?`Focus • ${Math.round(total/60)}m`:
+        state==='break'?`Break • ${Math.round(total/60)}m`:
+        state==='long'?`Long Break • ${Math.round(total/60)}m`:'Idle';
+      stateEl.textContent=state.charAt(0).toUpperCase()+state.slice(1);
+      doneEl.textContent=doneCount;
+    }
+
+    function setSegment(newState,minutes){
+      state=newState; total=minutes*60; left=total;
+      updateDisplay();
+    }
+
+    function tick(){
+      if(left>0){left--;updateDisplay();}
+      else{
+        clearInterval(interval);interval=null;doneCount++;
+        if(state==='focus'){
+          cycles++;
+          if(cycles % +everyInput.value===0){setSegment('long',+longInput.value);}else{setSegment('break',+breakInput.value);}
+        }else{setSegment('focus',+focusInput.value);}
+        start();
+      }
+    }
+
+    function start(){
+      if(interval)return;
+      if(state==='idle'){setSegment('focus',+focusInput.value);}
+      interval=setInterval(tick,1000);
+      startBtn.textContent='Running';
+    }
+
+    function pause(){
+      clearInterval(interval);interval=null;
+      startBtn.textContent='Resume';
+      state='pause';updateDisplay();
+    }
+
+    function reset(){
+      clearInterval(interval);interval=null;
+      state='idle';left=+focusInput.value*60;total=left;
+      startBtn.textContent='Start';
+      updateDisplay();
+    }
+
+    startBtn.onclick=start;
+    pauseBtn.onclick=pause;
+    resetBtn.onclick=()=>{cycles=0;doneCount=0;reset();};
+
+    [focusInput,breakInput,longInput,everyInput].forEach(inp=>inp.onchange=()=>{if(+inp.value<1)inp.value=1;reset();});
+
+    updateDisplay();
+  </script>
+</body>
+</html>
